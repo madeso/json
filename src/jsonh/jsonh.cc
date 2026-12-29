@@ -778,33 +778,27 @@ namespace jsonh::detail
         ParseResult res;
         SkipSpaces(parser);
 
-        if (parser->Peek() == '[')
+        res.value = ParseValue(&res, parser);
+        if (!res.value)
         {
-            res.value = ParseArray(&res, parser);
-            SkipSpaces(parser);
-            if (res.value.get() != nullptr && parser->HasMoreChar())
+            return res;
+        }
+
+        SkipSpaces(parser);
+        if (parser->HasMoreChar())
+        {
+            const char* message = "Expected EOF after value";
+            if (res.value->AsArray())
             {
-                AddError(&res, parser, ErrorType::NotEof, "Expected EOF after array");
+                message = "Expected EOF after array";
             }
-            return res;
-        }
-        else if (parser->Peek() == '{')
-        {
-            res.value = ParseObject(&res, parser);
-            SkipSpaces(parser);
-            if (res.value.get() != nullptr && parser->HasMoreChar())
+            else if (res.value->AsObject())
             {
-                AddError(&res, parser, ErrorType::NotEof, "Expected EOF after object");
+                message = "Expected EOF after object";
             }
-            return res;
+            AddError(&res, parser, ErrorType::NotEof, message);
         }
-        else
-        {
-            std::ostringstream ss;
-            ss << "Invalid character: " << parser->Peek();
-            AddError(&res, parser, ErrorType::InvalidCharacter, ss.str());
-            return res;
-        }
+        return res;
     }
 
     void AppendChar(std::ostream& s, char c)

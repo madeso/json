@@ -4,14 +4,14 @@
 using namespace jsonh;
 
 // tests based on http://json.org/JSON_checker/
-// If the JSON_checker is working correctly, it must accept all of the pass*.json files and reject all of the fail*.json files.
 
 TEST_CASE("fail1", "[checker]")
 {
+    // Unlike the original JSON_checker, modern JSON allows any serialized value at the root (RFC 8259, section 2).
     auto j = Parse(R"("A JSON payload should be an object or array, not a string.")", parse_flags::Json);
-    REQUIRE_FALSE(j);
-    REQUIRE_FALSE(j.errors.empty());
-    REQUIRE(j.errors[0].type == ErrorType::InvalidCharacter);
+    REQUIRE(j);
+    REQUIRE(j.value->AsString());
+    CHECK(j.value->AsString()->string == "A JSON payload should be an object or array, not a string.");
 }
 
 TEST_CASE("fail2", "[checker]")
@@ -66,6 +66,7 @@ TEST_CASE("fail7", "[checker]")
     REQUIRE_FALSE(j.errors.empty());
     INFO(j);
     REQUIRE(j.errors[0].type == ErrorType::NotEof);
+    CHECK(j.errors[0].message == "Expected EOF after array");
 }
 
 TEST_CASE("fail8", "[checker]")
@@ -93,6 +94,7 @@ TEST_CASE("fail10", "[checker]")
     REQUIRE_FALSE(j.errors.empty());
     INFO(j);
     REQUIRE(j.errors[0].type == ErrorType::NotEof);
+    CHECK(j.errors[0].message == "Expected EOF after object");
 }
 
 TEST_CASE("fail11", "[checker]")

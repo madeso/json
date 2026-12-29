@@ -49,14 +49,13 @@ if(!j.errors.empty()) { std::cerr << j; return 0; };
 // or
 if(j.value == nullptr) { std::cerr << j; return 0; };
 
-// 3c. Use j.value
-std::unique_ptr<Value> root = j.value;
+// 3c. The root can be any single JSON value.
+Value* root = j.value.get();
 
-// the root of a json can eiter be a array or a object.
+// Each As...() function returns nullptr if the type doesn't match.
 Array* arr = root->AsArray();
 Object* obj = root->AsObject();
-
-// Both functions return a nullptr if the root isn't array or a object.
+String* str = root->AsString();
 
 // Array::array is a std::vector of shared_ptr to Value
 //
@@ -75,7 +74,7 @@ Object* obj = root->AsObject();
 
 ```
 
-Other types of values are
+The following types are also valid at the root or inside an array or object.
 
 -   `Null` (`AsNull()`)
 -   `Bool` (`AsBool()`, `Bool::boolean`)
@@ -113,5 +112,3 @@ A more complete (and compileable) example can be found in [example.cc](https://g
 Currently the array and object parsing is stack based. What does this mean? Given a json file 1.json containing [1] and another 3.json containing [[[3]]] the library currently parses 1000.json without a problem on my test machines but encounters a stack overflow on 1000000.json. (See issue [#10](https://github.com/madeso/json/issues/10))
 
 The current implementation of the object uses a std::map for storing the key/values but according to the specification there can be many entries with the same key. A conforming json parser can introduce additional limits so this is one. Currently, all but the last key is ignored. (See issue [#11](https://github.com/madeso/json/issues/11))
-
-Currently the root must be either a object or a array. ECMA-404 is a bit unclear if this required.
