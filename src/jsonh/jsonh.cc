@@ -111,25 +111,45 @@ namespace jsonh::detail
         return false;
     }
 
-    bool EatLine(Parser* parser)
-    {
-        while (parser->HasMoreChar() && parser->Peek() != '\n')
-        {
-            parser->Read();
-        }
-        // don't consume the new line, it will be consumed by SkipSpaces
-        return true;
-    }
-
     void SkipSpaces(Parser* parser)
     {
-        while (
-            IsSpace(parser->Peek()) ||
-            (parser->has_flag(parse_flags::IgnoreAllCommas) && parser->Peek() == ',') ||
-            (parser->has_flag(parse_flags::IgnoreComments) && parser->Peek() == '/' && parser->Peek(1) == '/' && EatLine(parser))
-        )
+        while (parser->HasMoreChar())
         {
-            parser->Read();
+            const char c = parser->Peek();
+            if (IsSpace(c) || (parser->has_flag(parse_flags::IgnoreAllCommas) && c == ','))
+            {
+                parser->Read();
+                continue;
+            }
+
+            if (c != '/' || !parser->has_flag(parse_flags::IgnoreComments))
+            {
+                return;
+            }
+            if (parser->Peek(1) == '/')
+            {
+                while (parser->HasMoreChar() && parser->Peek() != '\n')
+                {
+                    parser->Read();
+                }
+            }
+            else if (parser->Peek(1) == '*')
+            {
+                const auto end = parser->str.find("*/", parser->index + 2);
+                if (end == std::string::npos)
+                {
+                    // Leave the opening slash for the caller to report as invalid input.
+                    return;
+                }
+                while (parser->index < end + 2)
+                {
+                    parser->Read();
+                }
+            }
+            else
+            {
+                return;
+            }
         }
     }
 

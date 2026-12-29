@@ -3,6 +3,30 @@
 
 using namespace jsonh;
 
+TEST_CASE("C-style comments are optional whitespace", "[extra]")
+{
+    const std::string input = "/* header\n */{/**/\"key\"/* : */: [1, /*\n2*/ \"/* text */\"]}/*tail*/";
+    CHECK_FALSE(Parse(input, parse_flags::Json));
+    auto parsed = Parse(input, parse_flags::IgnoreComments);
+    REQUIRE(parsed);
+    CHECK(Print(parsed.value.get(), print_flags::Json, Compact) == R"({"key":[1,"/* text */"]})");
+
+    CHECK(Parse("/**//**/[/* a*b / */]// trailing", parse_flags::IgnoreComments));
+    CHECK(Parse("// /* ignored\n[1/* // ignored */]", parse_flags::IgnoreComments));
+    CHECK_FALSE(Parse("[] /* unfinished", parse_flags::IgnoreComments));
+    CHECK_FALSE(Parse("[/* unfinished]", parse_flags::IgnoreComments));
+    CHECK_FALSE(Parse("/*/[]", parse_flags::IgnoreComments));
+    CHECK_FALSE(Parse("[]/", parse_flags::IgnoreComments));
+}
+
+TEST_CASE("block comments preserve error locations", "[extra]")
+{
+    auto parsed = Parse("/* a\nb */\n?", parse_flags::IgnoreComments);
+    REQUIRE_FALSE(parsed.errors.empty());
+    CHECK(parsed.errors.front().location.line == 3);
+    CHECK(parsed.errors.front().location.column == 0);
+}
+
 // tests based on http://json.org/JSON_checker/
 // If the JSON_checker is working correctly, it must accept all of the pass*.json files and reject all of the fail*.json files.
 
