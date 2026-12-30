@@ -14,7 +14,7 @@ project(jsonh)
 # common properties
 add_library(jsonh_project_options INTERFACE)
 add_library(jsonh::project_options ALIAS jsonh_project_options)
-target_compile_features(jsonh_project_options INTERFACE cxx_std_17)
+target_compile_features(jsonh_project_options INTERFACE cxx_std_20)
 
 add_library(jsonh_project_warnings INTERFACE)
 add_library(jsonh::project_warnings ALIAS jsonh_project_warnings)

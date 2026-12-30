@@ -3,6 +3,7 @@
 
 using namespace jsonh;
 
+///////////////////////////////////////////////////////////////////////////////////////////////////
 // this comes from https://github.com/miloyip/nativejson-benchmark/tree/master/data/roundtrip
 
 TEST_CASE("roundtrip01", "[roundtrip]")
@@ -865,4 +866,33 @@ TEST_CASE("roundtrip27", "[roundtrip]")
 
     REQUIRE(n1->number == Approx(1.7976931348623157e308));
     REQUIRE(n2->number == Approx(1.7976931348623157e308));
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+// additional roundtrip checks
+
+TEST_CASE("roundtrip-number-format", "[roundtrip]")
+{
+    const auto src = GENERATE(R"([0.123456789])", R"([1.0])", R"([-1.0])");
+    auto src_parsed = Parse(src, parse_flags::Json);
+    REQUIRE(src_parsed);
+
+    const auto dmp = Print(src_parsed.value.get(), print_flags::Json, Compact);
+    CHECK(dmp == src);
+
+    auto dmp_parsed = Parse(dmp, parse_flags::Json);
+    REQUIRE(dmp_parsed);
+
+    auto src_array = src_parsed.value->AsArray();
+    auto dmp_array = dmp_parsed.value->AsArray();
+    REQUIRE(src_array);
+    REQUIRE(dmp_array);
+    REQUIRE(src_array->array.size() == 1);
+    REQUIRE(dmp_array->array.size() == 1);
+
+    auto src_num = src_array->array[0]->AsNumber();
+    auto dmp_num = dmp_array->array[0]->AsNumber();
+    REQUIRE(src_num);
+    REQUIRE(dmp_num);
+    CHECK(dmp_num->number == src_num->number);
 }

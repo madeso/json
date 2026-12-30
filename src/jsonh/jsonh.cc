@@ -1,11 +1,15 @@
 #include "jsonh/jsonh.h"
 
+#include <charconv>
+#include <utility>
+#include <ostream>
+
 namespace
 {
     namespace detail
     {
         using namespace jsonh;
-        constexpr char CharToHex(char c)
+        constexpr std::uint32_t CharToHex(char c)
         {
             if (c >= '0' && c <= '9')
             {
@@ -189,13 +193,14 @@ namespace
             PrintStyle settings;
             std::ostream* stream{};
             int indent = 0;
+            bool has_error = false;
 
-            bool has_flag(const print_flags::Type f) const
+            [[nodiscard]] bool has_flag(const print_flags::Type f) const
             {
                 return flags & f;
             }
 
-            void StreamString(const std::string& str)
+            void StreamString(const std::string& str) const
             {
                 if (has_flag(print_flags::StringAsIdent) && IsIdentifierString(str))
                 {
@@ -300,16 +305,21 @@ namespace
 
             void VisitNumber(Number* number) override
             {
-                // can't really detect if it is -0 or 0, should we? does it have a special value?
-                // https://stackoverflow.com/questions/45795397/behaviour-of-negative-zero-0-0-in-comparison-with-positive-zero-0-0/45795465
-                if (number->number == 0)
-                {
-                    *stream << "0.0";
-                }
-                else
-                {
-                    *stream << number->number;
-                }
+                    char buffer[64];
+                    const auto [end, format_error] =
+                        std::to_chars(buffer, buffer + sizeof(buffer), number->number);
+
+                    if (format_error != std::errc{})
+                    {
+                        has_error = true;
+                        return;
+                    }
+
+                    const std::string_view text(buffer, static_cast<std::size_t>(end - buffer));
+
+                    stream->write(text.data(), static_cast<std::streamsize>(text.size()));
+                    if (text.find_first_of(".eE") == std::string_view::npos)
+                        *stream << ".0";
             }
 
             void VisitBool(Bool* boolean) override
@@ -355,7 +365,7 @@ namespace
         ///////////////////////////////////////////////////////////////////////////////////////////////
         // template implementation
 
-        void AddError(ParseResult* result, Parser* parser, ErrorType type, const std::string& err)
+        void AddError(ParseResult* result, const Parser* parser, ErrorType type, const std::string& err)
         {
             result->errors.emplace_back(type, err, Location{parser->line, parser->column});
             // todo: assert here instead of assigning, since the value shouldn't be set anyway...
@@ -487,7 +497,7 @@ namespace
                 }
                 SkipSpaces(parser);
 
-                switch (const auto next_char = parser->Peek())
+                switch (parser->Peek())
                 {
                 case ':':
                     AddError(result, parser, ErrorType::InvalidCharacter, "Found colon instead of comma");
@@ -573,26 +583,45 @@ namespace
             return object;
         }
 
+        void AppendUtf8Codepoint(std::ostream& out, std::uint32_t cp)
+        {
+            if (cp <= 0x7F)
+            {
+                out.put(static_cast<char>(cp));
+            }
+            else if (cp <= 0x7FF)
+            {
+                out.put(static_cast<char>(0xC0 | (cp >> 6)));
+                out.put(static_cast<char>(0x80 | (cp & 0x3F)));
+            }
+            else
+            {
+                out.put(static_cast<char>(0xE0 | (cp >> 12)));
+                out.put(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                out.put(static_cast<char>(0x80 | (cp & 0x3F)));
+            }
+        }
+
         bool ParseEscapeCode(ParseResult* result, Parser* parser, std::ostringstream& ss)
         {
-#define ESCAPE(c, r)         \
-    if (parser->Peek() == c) \
-    {                        \
-        parser->Read();      \
-        ss << r;             \
+#define ESCAPE(c, r)           \
+    if (parser->Peek() == (c)) \
+    {                          \
+        parser->Read();        \
+        ss << (r);             \
     }
             ESCAPE('\"', '\"')
             else ESCAPE('\\', '\\') else ESCAPE('/', '/') else ESCAPE('b', '\b') else ESCAPE('f', '\f') else ESCAPE('n', '\n') else ESCAPE('r', '\r') else ESCAPE('t', '\t')
 #undef ESCAPE
-                else if (parser->Peek() == 'u' && IsHex(parser->Peek(1)) && IsHex(parser->Peek(2)) && IsHex(parser->Peek(3)) && IsHex(parser->Peek(4)))
+            else if (parser->Peek() == 'u' && IsHex(parser->Peek(1)) && IsHex(parser->Peek(2)) && IsHex(parser->Peek(3)) && IsHex(parser->Peek(4)))
             {
                 parser->Read();                               // u
                 const auto hex1 = CharToHex(parser->Read());  // hex1
                 const auto hex2 = CharToHex(parser->Read());  // hex2
                 const auto hex3 = CharToHex(parser->Read());  // hex3
                 const auto hex4 = CharToHex(parser->Read());  // hex4
-                const char val = (hex1 << 12) | (hex2 << 8) | (hex3 << 4) | hex4;
-                ss << val;
+                const auto val = hex1 << 12 | hex2 << 8 | hex3 << 4 | hex4;
+                AppendUtf8Codepoint(ss, val);
             }
             else
             {
@@ -831,9 +860,9 @@ namespace
 
 namespace jsonh
 {
-    Error::Error(ErrorType t, const std::string& m, const Location& l)
+    Error::Error(ErrorType t, std::string m, const Location& l)
         : type(t)
-        , message(m)
+        , message(std::move(m))
         , location(l)
     {
     }
@@ -935,6 +964,11 @@ namespace jsonh
         vis.settings = pp;
         vis.stream = &ss;
         value->Visit(&vis);
+        if (vis.has_error)
+        {
+            // todo(Gustav): expose error
+            return "";
+        }
         ss << pp.newline;
         return ss.str();
     }
@@ -1045,8 +1079,8 @@ namespace jsonh
         return this;
     }
 
-    String::String(const std::string& s)
-        : string(s)
+    String::String(std::string s)
+        : string(std::move(s))
     {
     }
 

@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <ostream>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -43,7 +42,7 @@ namespace jsonh
             None = 0,
 
             /// if set duplicate keys are handled by ignoring all but the latest
-            /// if not set, duplicate keys are considered a error
+            /// if not set, duplicate keys are considered an error
             DuplicateKeysOnlyLatest = 1 << 1,
 
             /// if set, all commas are optional
@@ -68,7 +67,7 @@ namespace jsonh
             // don't write commas
             SkipCommas = 1 << 1,
 
-            // if string is a "identifier", don't add quotes
+            // if string is an "identifier", don't add quotes
             StringAsIdent = 1 << 2,
 
             Json = None
@@ -102,7 +101,7 @@ namespace jsonh
         std::string message;
         Location location;
 
-        Error(ErrorType t, const std::string& m, const Location& l = Location{});
+        Error(ErrorType t, std::string m, const Location& l = Location{});
     };
 
     ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -158,7 +157,7 @@ namespace jsonh
 
         void Visit(Visitor* visitor) override;
         String* AsString() override;
-        explicit String(const std::string& s = "");
+        explicit String(std::string s = "");
     };
 
     struct Number : public Value
@@ -230,6 +229,7 @@ namespace jsonh
 
     struct Visitor
     {
+        virtual ~Visitor() = default;
         // will not recurse, if you want to visit the children, you have to keep calling Visit
         virtual void VisitObject(Object* object) = 0;
         virtual void VisitArray(Array* array) = 0;
