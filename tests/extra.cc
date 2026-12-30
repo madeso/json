@@ -60,3 +60,27 @@ TEST_CASE("extra-id-as-string", "[extra]")
           "  world_dog: hello-world\n"
           "}\n");
 }
+
+TEST_CASE("depth counts open containers only", "[extra][depth]")
+{
+    CHECK_FALSE(Parse("[]", parse_flags::Json, 0));
+    CHECK_FALSE(Parse("{}", parse_flags::Json, 0));
+    CHECK(Parse(R"([1, true, null, "[{"])", parse_flags::Json, 1));
+    CHECK(Parse(R"({"a": [], "b": {"c": 1}})", parse_flags::Json, 2));
+    CHECK(Parse(R"([{}, [], {}])", parse_flags::Json, 2));
+    CHECK_FALSE(Parse(R"({"a": {"b": []}})", parse_flags::Json, 2));
+}
+
+TEST_CASE("depth error points to the first disallowed container", "[extra][depth]")
+{
+    auto j = Parse("[\n  {key: 1}]", parse_flags::IdentifierAsString, 1);
+    REQUIRE_FALSE(j);
+    REQUIRE(j.errors.size() == 1);
+    CHECK(j.errors[0].type == ErrorType::MaxDepthExceeded);
+    CHECK(j.errors[0].location.line == 2);
+    CHECK(j.errors[0].location.column == 2);
+
+    std::ostringstream message;
+    message << j;
+    CHECK(message.str().find("MaxDepthExceeded") != std::string::npos);
+}

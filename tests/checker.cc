@@ -157,15 +157,20 @@ TEST_CASE("fail17", "[checker]")
     INFO(j);
     REQUIRE(j.errors[0].type == ErrorType::IllegalEscape);
 }
-/*
 
-fail18 "depth check" is not added due to it not being in the spec
-https://stackoverflow.com/questions/42116718/is-there-an-array-depth-limitation-in-json
+TEST_CASE("fail18", "[checker][depth]")
+{
+    const std::string src = R"([[[[[[[[[[[[[[[[[[[["Too deep"]]]]]]]]]]]]]]]]]]]])";
+    CHECK(Parse(src, parse_flags::Json));
+    CHECK(Parse(src, parse_flags::Json, -2));
+    CHECK(Parse(src, parse_flags::Json, 20));
 
-fail18.json:
-[[[[[[[[[[[[[[[[[[[["Too deep"]]]]]]]]]]]]]]]]]]]]
-
-*/
+    auto j = Parse(src, parse_flags::Json, 19);
+    REQUIRE_FALSE(j);
+    REQUIRE(j.errors.size() == 1);
+    CHECK(j.errors[0].type == ErrorType::MaxDepthExceeded);
+    CHECK(j.errors[0].location.column == 19);
+}
 
 TEST_CASE("fail19", "[checker]")
 {

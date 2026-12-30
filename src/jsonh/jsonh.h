@@ -33,7 +33,8 @@ namespace jsonh
         InvalidCharacterInString,
         UnexpectedEof,
         DuplicateKey,
-        UnknownError
+        UnknownError,
+        MaxDepthExceeded
     };
 
     namespace parse_flags
@@ -223,6 +224,8 @@ namespace jsonh
     // Parse and print functions
 
     ParseResult Parse(const std::string& str, parse_flags::Type flags);
+    /// Limit nested arrays and objects, counting the root as one. Negative means unlimited.
+    ParseResult Parse(const std::string& str, parse_flags::Type flags, int max_depth);
     std::string Print(Value* value, print_flags::Type flags, const PrintStyle& pp);
 
     ///////////////////////////////////////////////////////////////////////////////////////////////

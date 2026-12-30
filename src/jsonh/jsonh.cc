@@ -30,9 +30,10 @@ namespace
         {
             std::string str;
             parse_flags::Type flags;
+            int max_depth;
             tloc index = 0;
 
-            Parser(const std::string& s, parse_flags::Type f);
+            Parser(const std::string& s, parse_flags::Type f, int limit);
 
             [[nodiscard]] char Peek(tloc advance = 0) const;
 
@@ -51,9 +52,10 @@ namespace
             }
         };
 
-        Parser::Parser(const std::string& s, parse_flags::Type f)
+        Parser::Parser(const std::string& s, parse_flags::Type f, int limit)
             : str(s)
             , flags(f)
+            , max_depth(limit)
         {
         }
 
@@ -331,9 +333,10 @@ namespace
         ///////////////////////////////////////////////////////////////////////////////////////////////
         //
 
-        std::unique_ptr<Value> ParseValue(ParseResult* result, Parser* parser);
-        std::unique_ptr<Object> ParseObject(ParseResult* result, Parser* parser);
-        std::unique_ptr<Array> ParseArray(ParseResult* result, Parser* parser);
+        // Depth is the number of enclosing arrays and objects.
+        std::unique_ptr<Value> ParseValue(ParseResult* result, Parser* parser, int depth = 0);
+        std::unique_ptr<Object> ParseObject(ParseResult* result, Parser* parser, int depth = 0);
+        std::unique_ptr<Array> ParseArray(ParseResult* result, Parser* parser, int depth = 0);
         std::unique_ptr<String> ParseString(ParseResult* result, Parser* parser);
         std::unique_ptr<String> ParseIdentifierAsString(ParseResult* result, Parser* parser);
         std::unique_ptr<Value> ParseNumber(ParseResult* result, Parser* parser);
@@ -367,16 +370,27 @@ namespace
             result->errors.emplace_back(ErrorType::Note, note, loc);
         }
 
-        std::unique_ptr<Value> ParseValue(ParseResult* result, Parser* parser)
+        bool CanEnterContainer(ParseResult* result, Parser* parser, int depth)
+        {
+            if (parser->max_depth < 0 || depth < parser->max_depth)
+            {
+                return true;
+            }
+            AddError(result, parser, ErrorType::MaxDepthExceeded,
+                     "Maximum nesting depth of " + std::to_string(parser->max_depth) + " exceeded");
+            return false;
+        }
+
+        std::unique_ptr<Value> ParseValue(ParseResult* result, Parser* parser, int depth)
         {
             if (parser->Peek() == '[')
             {
-                return ParseArray(result, parser);
+                return ParseArray(result, parser, depth);
             }
 
             if (parser->Peek() == '{')
             {
-                return ParseObject(result, parser);
+                return ParseObject(result, parser, depth);
             }
 
             if (parser->Peek() == '"')
@@ -450,8 +464,12 @@ namespace
             return nullptr;
         }
 
-        std::unique_ptr<Array> ParseArray(ParseResult* result, Parser* parser)
+        std::unique_ptr<Array> ParseArray(ParseResult* result, Parser* parser, int depth)
         {
+            if (!CanEnterContainer(result, parser, depth))
+            {
+                return nullptr;
+            }
             auto array = std::make_unique<Array>();
             array->location = parser->GetLocation();
 
@@ -476,7 +494,7 @@ namespace
                     SkipSpaces(parser);
                 }
 
-                auto v = ParseValue(result, parser);
+                auto v = ParseValue(result, parser, depth + 1);
                 if (v == nullptr)
                 {
                     return nullptr;
@@ -512,8 +530,12 @@ namespace
             return array;
         }
 
-        std::unique_ptr<Object> ParseObject(ParseResult* result, Parser* parser)
+        std::unique_ptr<Object> ParseObject(ParseResult* result, Parser* parser, int depth)
         {
+            if (!CanEnterContainer(result, parser, depth))
+            {
+                return nullptr;
+            }
             EXPECT(ErrorType::InvalidCharacter, '{');
             auto object = std::make_unique<Object>();
             object->location = parser->GetLocation();
@@ -545,7 +567,7 @@ namespace
                 }
                 EXPECT(ErrorType::InvalidCharacter, ':');
                 SkipSpaces(parser);
-                auto v = ParseValue(result, parser);
+                auto v = ParseValue(result, parser, depth + 1);
                 if (v == nullptr)
                 {
                     return nullptr;
@@ -913,6 +935,9 @@ namespace jsonh
         case ErrorType::UnknownError:
             s << "UnknownError";
             return s;
+        case ErrorType::MaxDepthExceeded:
+            s << "MaxDepthExceeded";
+            return s;
         default:
             s << "<unknown error>";
             return s;
@@ -1061,7 +1086,12 @@ namespace jsonh
 
     ParseResult Parse(const std::string& str, parse_flags::Type flags)
     {
-        detail::Parser parser{str, flags};
+        return Parse(str, flags, -1);
+    }
+
+    ParseResult Parse(const std::string& str, parse_flags::Type flags, int max_depth)
+    {
+        detail::Parser parser{str, flags, max_depth};
         return detail::Parse(&parser);
     }
 }
