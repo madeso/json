@@ -762,12 +762,6 @@ namespace
             {
                 tnum d;
                 in >> d;
-                // osx sometimes fails here, but parsing looks ok...?
-                // if(in.fail())
-                // {
-                // AddError(result, parser, ErrorType::UnknownError, "Failed to parse number: " + o.str());
-                // return nullptr;
-                // }
                 auto ret = std::make_unique<Number>(d);
                 ret->location = loc;
                 return ret;

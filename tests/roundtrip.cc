@@ -739,7 +739,6 @@ TEST_CASE("roundtrip23", "[roundtrip]")
     REQUIRE(n2->number == Approx(-1.2345));
 }
 
-// fails to parse number on osx but not on linux?
 TEST_CASE("roundtrip24", "[roundtrip]")
 {
     const std::string src = R"([5e-324])";
@@ -772,7 +771,6 @@ TEST_CASE("roundtrip24", "[roundtrip]")
     REQUIRE(n2->number == Approx(5e-324));
 }
 
-// fails to parse number on osx but not on linux?
 TEST_CASE("roundtrip25", "[roundtrip]")
 {
     const std::string src = R"([2.225073858507201e-308])";

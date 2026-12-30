@@ -4,7 +4,6 @@ set(tests_src main.cc
     dup.cc
     extra.cc
     jsonh.cc
-    osx.cc
     print.cc
     roundtrip.cc
     spec.cc

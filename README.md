@@ -9,7 +9,7 @@ JSON parser for files written by humans, or _jsonh_ for short, is designed to be
 
 **What does "written by humans" mean?** It means that given a choice between helpful error messages/syntax and performance, helpfulness will always win. This means that for every json value, there is a corresponding line/column entry so that when you search in your database for the user entered value and don't find it you can let the user know where in the json the value was requested. If this is not what you are looking for, perhaps have a look at [rapidjson](https://github.com/Tencent/rapidjson) instead.
 
-**What does cross platform mean?** It means that currently each commit is built and tested with both gcc and clang(c++14) on linux and osx and visual studio 2017 on windows. It may work on others setups, but those are not tested (ports are welcome!).
+**What does cross platform mean?** It means that currently each commit is built and tested with both gcc and clang(c++14) on linux and visual studio 2017 on windows. It may work on others setups, but those are not tested (ports are welcome!).
 
 ## How to use
 
