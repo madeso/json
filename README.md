@@ -86,6 +86,27 @@ Since there are scenarios where it is important if it is one and not the other, 
 
 jsonh _will not_ do any conversions for you, so if you `AsNumber()` a `5` value, you will get `nullptr` (but you will get not get a `nullptr` if you `AsNumber()` a `5.0`).
 
+### Nesting depth limit
+
+Because arrays and objects are parsed recursively, `Parse` refuses documents that are nested deeper than a maximum depth and reports a normal parse error (`ErrorType::MaxDepthExceeded`) instead of overflowing the stack. The limit is an optional part of `ParseOptions`:
+
+```cpp
+// the root array/object has depth 1, every nested array or object adds one level
+ParseResult j = Parse(json_string, parse_flags::Json, ParseOptions{64});
+
+// or set it on an options object
+ParseOptions options;
+options.max_depth = 64;
+ParseResult k = Parse(json_string, parse_flags::Json, options);
+
+if(!j && j.errors[0].type == ErrorType::MaxDepthExceeded)
+{
+    std::cerr << "this json is nested more than 64 levels deep\n";
+}
+```
+
+`Parse(json_string, flags)` uses `ParseOptions::DefaultMaxDepth` (1024). That is deep enough to accept the 1000 levels deep documents that parsed fine before the limit existed, while still rejecting pathologically nested input. Pass a larger `max_depth` if you trust the input and have a larger stack.
+
 
 4. Write some important data back
 
@@ -108,7 +129,7 @@ A more complete (and compileable) example can be found in [example.cc](https://g
 
 ## Limitations
 
-Currently the array and object parsing is stack based. What does this mean? Given a json file 1.json containing [1] and another 3.json containing [[[3]]] the library currently parses 1000.json without a problem on my test machines but encounters a stack overflow on 1000000.json. (See issue [#10](https://github.com/madeso/json/issues/10))
+Currently the array and object parsing is stack based. What does this mean? Given a json file 1.json containing [1] and another 3.json containing [[[3]]] the library currently parses 1000.json without a problem on my test machines but encounters a stack overflow on 1000000.json. Because of this, parsing is limited to 1024 levels of nested arrays and objects by default (`ParseOptions::DefaultMaxDepth`); documents nested deeper than that fail with a `MaxDepthExceeded` parse error instead of crashing. The limit can be raised (or effectively removed) with `ParseOptions::max_depth`. (See issue [#10](https://github.com/madeso/json/issues/10))
 
 The current implementation of the object uses a std::map for storing the key/values but according to the specification there can be many entries with the same key. A conforming json parser can introduce additional limits so this is one. Currently, all but the last key is ignored. (See issue [#11](https://github.com/madeso/json/issues/11))
 

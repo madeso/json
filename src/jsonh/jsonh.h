@@ -32,6 +32,7 @@ namespace jsonh
         InvalidCharacterInString,
         UnexpectedEof,
         DuplicateKey,
+        MaxDepthExceeded,
         UnknownError
     };
 
@@ -208,6 +209,28 @@ namespace jsonh
         operator bool() const;
     };
 
+    struct ParseOptions
+    {
+        /// The max_depth used when no options are given to Parse.
+        ///
+        /// 1024 is deep enough for any reasonable hand written json document
+        /// (including the 1000 levels deep test files that parsed without a
+        /// problem before the limit existed) while still being small enough
+        /// to never exhaust the stack.
+        static constexpr tloc DefaultMaxDepth = 1024;
+
+        /// The maximum allowed nesting depth of arrays and objects.
+        ///
+        /// The root array or object has depth 1 and each nested array or
+        /// object adds one level, so a max_depth of 3 accepts [[[1]]] but
+        /// rejects [[[[1]]]]. A max_depth of 0 accepts no arrays or objects
+        /// at all.
+        ///
+        /// Parsing something nested deeper than max_depth fails with an
+        /// ErrorType::MaxDepthExceeded error instead of overflowing the stack.
+        tloc max_depth = DefaultMaxDepth;
+    };
+
     struct PrintStyle
     {
         std::string_view indent;
@@ -221,7 +244,15 @@ namespace jsonh
     ///////////////////////////////////////////////////////////////////////////////////////////////
     // Parse and print functions
 
+    /// Parse using the given flags and the default ParseOptions.
     ParseResult Parse(const std::string& str, parse_flags::Type flags);
+
+    /// Parse using the given flags and options.
+    ///
+    /// Example: Parse(text, parse_flags::Json, ParseOptions{64}) rejects
+    /// arrays and objects nested deeper than 64 levels.
+    ParseResult Parse(const std::string& str, parse_flags::Type flags, const ParseOptions& options);
+
     std::string Print(Value* value, print_flags::Type flags, const PrintStyle& pp);
 
     ///////////////////////////////////////////////////////////////////////////////////////////////
