@@ -1,6 +1,7 @@
 set(tests_src main.cc
     checker.cc
     coverage.cc
+    depth.cc
     dup.cc
     extra.cc
     jsonh.cc

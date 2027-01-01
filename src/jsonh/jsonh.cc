@@ -34,9 +34,11 @@ namespace
         {
             std::string str;
             parse_flags::Type flags;
+            ParseOptions options;
             tloc index = 0;
+            tloc depth = 0;
 
-            Parser(const std::string& s, parse_flags::Type f);
+            Parser(const std::string& s, parse_flags::Type f, const ParseOptions& o);
 
             [[nodiscard]] char Peek(tloc advance = 0) const;
 
@@ -55,9 +57,10 @@ namespace
             }
         };
 
-        Parser::Parser(const std::string& s, parse_flags::Type f)
+        Parser::Parser(const std::string& s, parse_flags::Type f, const ParseOptions& o)
             : str(s)
             , flags(f)
+            , options(o)
         {
         }
 
@@ -377,6 +380,43 @@ namespace
             result->errors.emplace_back(ErrorType::Note, note, loc);
         }
 
+        /// Returns false (and records an error) if entering another array or
+        /// object would nest deeper than the configured maximum depth.
+        bool CanEnterContainer(ParseResult* result, Parser* parser)
+        {
+            if (parser->depth >= parser->options.max_depth)
+            {
+                std::ostringstream ss;
+                ss << "Maximum nesting depth of " << parser->options.max_depth << " exceeded";
+                AddError(result, parser, ErrorType::MaxDepthExceeded, ss.str());
+                return false;
+            }
+            return true;
+        }
+
+        /// Keeps the nesting depth of the parser in sync with the stack while
+        /// an array or object is being parsed.
+        struct DepthScope
+        {
+            tloc& depth;
+
+            explicit DepthScope(tloc& d)
+                : depth(d)
+            {
+                depth += 1;
+            }
+
+            ~DepthScope()
+            {
+                depth -= 1;
+            }
+
+            DepthScope(const DepthScope&) = delete;
+            DepthScope& operator=(const DepthScope&) = delete;
+            DepthScope(DepthScope&&) = delete;
+            DepthScope& operator=(DepthScope&&) = delete;
+        };
+
         std::unique_ptr<Value> ParseValue(ParseResult* result, Parser* parser)
         {
             if (parser->Peek() == '[')
@@ -462,6 +502,12 @@ namespace
 
         std::unique_ptr<Array> ParseArray(ParseResult* result, Parser* parser)
         {
+            if (!CanEnterContainer(result, parser))
+            {
+                return nullptr;
+            }
+            const DepthScope depth_scope(parser->depth);
+
             auto array = std::make_unique<Array>();
             array->location = parser->GetLocation();
 
@@ -524,6 +570,12 @@ namespace
 
         std::unique_ptr<Object> ParseObject(ParseResult* result, Parser* parser)
         {
+            if (!CanEnterContainer(result, parser))
+            {
+                return nullptr;
+            }
+            const DepthScope depth_scope(parser->depth);
+
             EXPECT(ErrorType::InvalidCharacter, '{');
             auto object = std::make_unique<Object>();
             object->location = parser->GetLocation();
@@ -933,6 +985,9 @@ namespace jsonh
         case ErrorType::DuplicateKey:
             s << "DuplicateKey";
             return s;
+        case ErrorType::MaxDepthExceeded:
+            s << "MaxDepthExceeded";
+            return s;
         case ErrorType::UnknownError:
             s << "UnknownError";
             return s;
@@ -1089,7 +1144,12 @@ namespace jsonh
 
     ParseResult Parse(const std::string& str, parse_flags::Type flags)
     {
-        detail::Parser parser{str, flags};
+        return Parse(str, flags, ParseOptions{});
+    }
+
+    ParseResult Parse(const std::string& str, parse_flags::Type flags, const ParseOptions& options)
+    {
+        detail::Parser parser{str, flags, options};
         return detail::Parse(&parser);
     }
 }
